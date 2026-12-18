@@ -63,6 +63,8 @@ def m_grouped_w4a8_gemm_nt_contiguous_hipc(
     Mode 1006 is the default and requires expert segments padded to 128
     rows, with a valid prefix followed by m_indices=-1 padding. It selects
     16/32/64/128 rows per tile on the device and supports BF16 output.
+    Pass config={"MODE": 1007} for the high-MFU branch-free RAW-free
+    rolling-LDS BM256xBN256xBK64 kernel (8w x 2 blocks/CU, N%256==0).
     Pass config={"MODE": 1002} to select the original implementation.
     """
     input, a_scale = a
@@ -86,7 +88,12 @@ def m_grouped_w4a8_gemm_nt_contiguous_hipc(
     if m_indices.dtype != torch.int32:
         m_indices = m_indices.to(torch.int32)
     if PRINT_SIZE_ENABLED:
-        block_m, block_n, n_loop_num = (128, 512, 1) if mode == 1006 else (64, 128, 4)
+        if mode == 1007:
+            block_m, block_n, n_loop_num = (256, 256, 1)
+        elif mode == 1006:
+            block_m, block_n, n_loop_num = (128, 512, 1)
+        else:
+            block_m, block_n, n_loop_num = (64, 128, 4)
         print_contiguous_size(
             "m_grouped_w4a8_gemm_nt_contiguous_hipc",
             input,
